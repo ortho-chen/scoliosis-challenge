@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>小兒脊椎專家養成</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE a clinic visual novel for residents: calm, clinical, a little playful through the nurse guide
+   IDEA the 喬淂正骨科 clinic from the workshop deck: waiting room, consult room, X-ray room, MRI suite; each stage happens in its room
+   PICTURE the film lightbox (real de-identified X-rays, or the schematic spine for level picking) set in the room photo
+   COLOUR fixed night palette over the room photos: slate glass panels, film white, cyan for tools, surgical-marker red for actions
+   TYPE Barlow Condensed for ranks, scores, levels + Noto Sans TC for text
+   LAYOUT HUD band; film left 45%, chart right with the nurse speaking; phone: film then chart. Tools open full-screen */
+:root{color-scheme:dark;--bg:#0b1216;--panel:rgba(14,24,30,.86);--edge:#2a3d47;--ink:#eef4f6;--dim:#a9bcc3;--cyan:#4fd1e6;--red:#ff4f3d;--ok:#5fe0a0;--y:#ffd23f}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+#scene{position:fixed;inset:0;z-index:0;background:#0b1216 center/cover no-repeat;transition:background-image .4s}
+#scene::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,11,15,.5),rgba(5,11,15,.82) 60%)}
+.hud,main{position:relative;z-index:1}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+.hud{display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;padding:10px max(16px,3vw);background:rgba(4,10,13,.88);border-bottom:1px solid var(--edge)}
+.logo{height:30px;filter:invert(1);opacity:.9}
+.rank{font:700 22px/1 "Barlow Condensed",sans-serif}
+.rank small{display:block;font:500 13px/1.3 "Noto Sans TC",sans-serif;color:var(--dim)}
+.xp{flex:1 1 180px;max-width:360px}
+.xpbar{height:10px;background:#1c2a31;border-radius:5px;overflow:hidden}
+.xpbar i{display:block;height:100%;background:linear-gradient(90deg,var(--cyan),#9af0ff);transition:width .6s}
+.xp span{font-size:13px;color:var(--dim)}
+.steps{display:flex;gap:6px;margin-left:auto}
+.steps b{width:24px;height:6px;border-radius:3px;background:#2a3a42}
+.steps b.d{background:var(--cyan)}.steps b.c{background:var(--red)}
+main{display:grid;grid-template-columns:minmax(0,45fr) minmax(0,55fr);min-height:calc(100% - 58px)}
+.box{position:relative;min-height:460px;background:rgba(3,7,9,.72);border-right:1px solid var(--edge)}
+.box svg#film{position:absolute;inset:0;width:100%;height:100%}
+#xr{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;padding:10px 10px 64px;display:none}
+.box.real svg#film{display:none}.box.real #xr{display:block}
+.box.title svg#film,.box.title #xr{display:none}
+#hero{display:none;position:absolute;inset:0;overflow:hidden}
+.box.title #hero{display:block}
+#hero img{position:absolute;bottom:0;right:6%;height:min(88%,620px)}
+.bubble{position:absolute;left:6%;top:12%;max-width:58%;background:#fff;color:#14202a;border-radius:16px;padding:14px 18px;font-weight:500;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.bubble::after{content:"";position:absolute;right:-12px;top:30px;border:8px solid transparent;border-left-color:#fff}
+.bubble b{display:block;font-size:13px;color:#9b1c22}
+.thumbs{position:absolute;left:10px;right:10px;bottom:10px;display:flex;gap:6px;overflow-x:auto}
+.thumbs button{flex:none;min-height:44px;padding:0 12px;border-radius:8px;border:1px solid var(--edge);background:rgba(16,28,34,.92);font-size:14px}
+.thumbs button[aria-pressed=true]{border-color:var(--cyan);color:var(--cyan)}
+.tag{position:absolute;left:14px;top:10px;font-size:13px;color:var(--dim);background:rgba(4,10,13,.7);padding:2px 8px;border-radius:6px;max-width:calc(100% - 28px)}
+.chart{padding:clamp(18px,3vw,34px) max(16px,3vw);background:var(--panel);backdrop-filter:blur(8px)}
+.chart>*{max-width:760px}
+h1{font:700 clamp(32px,4.6vw,48px)/1.05 "Noto Sans TC",sans-serif;letter-spacing:-.01em;margin:0 0 10px;text-wrap:balance}
+h2{font:700 clamp(22px,2.8vw,28px)/1.2 "Noto Sans TC",sans-serif;margin:0}
+.who{font-size:14px;color:var(--dim);margin:0 0 12px}
+.say{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;align-items:start;margin:0 0 14px}
+.ava{width:64px;height:64px;border-radius:50%;object-fit:cover;object-position:50% 8%;background:#e9eef0;border:2px solid #fff}
+.card{background:#15242c;border:1px solid var(--edge);border-radius:12px;padding:12px 14px}
+.card p{margin:0 0 6px}.card p:last-child{margin:0}
+.card .nm{font-size:13px;color:var(--cyan);margin-bottom:4px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.tbtn{min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--cyan);background:rgba(79,209,230,.1);color:var(--cyan);font-weight:700}
+.tbtn:disabled{opacity:.35;cursor:default}
+.q{font-size:18px;font-weight:500;margin:4px 0 12px}
+.opts{display:grid;gap:8px}
+.opt{min-height:48px;text-align:left;padding:10px 14px;background:#16252d;border:1px solid var(--edge);border-radius:8px}
+.opt:hover:not(:disabled){background:#1d313b;border-color:var(--cyan)}
+.opt.ok{border-color:var(--ok);background:#12312a}.opt.no{border-color:var(--red);background:#3a1714}.opt:disabled{cursor:default}
+.fb{margin-top:12px;padding:12px 14px;border-radius:8px;background:#0f262c;border-left:4px solid var(--cyan)}
+.fb.bad{background:#2a1513;border-left-color:var(--red)}
+.fb strong{font:700 20px/1 "Barlow Condensed",sans-serif;margin-right:8px}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;align-items:center}
+.go{min-height:48px;padding:0 22px;border:0;border-radius:8px;background:var(--red);color:#fff;font-weight:700}
+.go:disabled{opacity:.4;cursor:default}
+.ghost{min-height:44px;padding:0 16px;border:1px solid var(--edge);border-radius:8px;background:transparent;color:var(--dim)}
+.sel{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.sel label{font-size:13px;color:var(--dim)}
+select,input[type=number]{width:100%;min-height:46px;font-size:16px;background:#16252d;color:var(--ink);border:1px solid var(--edge);border-radius:8px;padding:0 10px}
+input[type=number]{text-align:right}
+.pick{font:700 22px/1.2 "Barlow Condensed",sans-serif}.pick em{font-style:normal;color:var(--cyan)}.pick i{font-style:normal;color:var(--red)}
+.timer{height:8px;border-radius:4px;background:#2a1513;overflow:hidden;margin-bottom:10px}.timer i{display:block;height:100%;background:var(--red)}
+.mlist{display:grid;gap:6px}
+.mrow{display:flex;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:8px;background:#16252d;border:1px solid var(--edge)}
+.mrow b{font-family:"Barlow Condensed",sans-serif;font-size:22px;color:var(--y)}
+.sec{font-size:13px;color:var(--dim);margin:16px 0 8px}
+.cases{display:grid;gap:10px}
+.case{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;text-align:left;padding:12px 14px;background:#15242c;border:1px solid var(--edge);border-radius:10px;min-height:64px}
+.case:hover:not(:disabled){border-color:var(--cyan)}.case:disabled{opacity:.5;cursor:not-allowed}
+.case .n{font:700 26px/1 "Barlow Condensed",sans-serif;color:var(--red)}
+.case b{display:block}.case span{font-size:14px;color:var(--dim)}
+.score{font:700 clamp(54px,9vw,80px)/1 "Barlow Condensed",sans-serif;color:var(--cyan)}
+table{width:100%;border-collapse:collapse;font-size:15px}td{padding:8px 4px;border-bottom:1px solid var(--edge);vertical-align:top}td:last-child{text-align:right;white-space:nowrap;font-family:"Barlow Condensed",sans-serif;font-size:18px}
+.note{font-size:13px;color:var(--dim)}
+ul.late{margin:6px 0 0;padding-left:20px}
+a{color:var(--cyan)}
+/* full-screen tools */
+.modal{position:fixed;inset:0;z-index:20;display:none;background:#070b0e;color:var(--ink)}
+.modal.on{display:grid}
+#cobbM{grid-template-columns:minmax(0,1fr) 320px;grid-template-rows:auto minmax(0,1fr)}
+.mhead{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--edge);background:#0e171c}
+.mhead h3{margin:0 auto 0 0;font-size:18px}
+.mhead button,.mside button{min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--edge);background:#16252d}
+.mhead button[aria-pressed=true]{background:var(--ink);color:#0b1216}
+.mhead .done{background:var(--y);color:#111;border-color:var(--y);font-weight:700}
+.mview{position:relative;overflow:hidden;background:#000}
+.mview canvas{position:absolute;inset:0;width:100%;height:100%}
+#co{touch-action:none;cursor:crosshair}
+.minstr{position:absolute;left:10px;right:10px;bottom:10px;text-align:center;pointer-events:none}
+.minstr span{background:rgba(10,12,15,.85);border:1px solid var(--edge);padding:6px 12px;border-radius:99px;font-size:14px}
+.mside{padding:12px;overflow:auto;border-left:1px solid var(--edge);background:#0e171c}
+.cv{border:1px solid var(--edge);border-radius:10px;padding:10px;margin-bottom:8px;display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center}
+.cv b{font:700 26px/1 "Barlow Condensed",sans-serif;color:var(--y)}
+.cv select{min-height:40px}
+#lenkeM{overflow:auto;place-items:start center;padding:16px}
+.lk{width:min(820px,100%);background:#0e171c;border:1px solid var(--edge);border-radius:14px;padding:16px}
+.lk .grid{display:grid;grid-template-columns:70px repeat(2,minmax(0,1fr));gap:8px;align-items:center}
+.lk .g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.lk label{font-size:13px;color:var(--dim)}
+.lms{display:flex;gap:8px;flex-wrap:wrap}
+.lms label{flex:1 1 140px;display:flex;gap:8px;align-items:center;min-height:44px;padding:0 10px;border:1px solid var(--edge);border-radius:8px;color:var(--ink);font-size:14px}
+.lms input{width:20px;height:20px;accent-color:var(--red)}
+.lcode{font:700 64px/1 "Barlow Condensed",sans-serif;color:var(--y)}
+.lsteps{margin:8px 0 0;padding-left:20px;font-size:14px}.lsteps li{margin:4px 0}
+.warn{background:#2e2610;color:#ffcc66;border-radius:8px;padding:8px 10px;font-size:14px;margin-top:6px}
+@media(max-width:760px){main{grid-template-columns:1fr}.box{min-height:360px;border-right:0;border-bottom:1px solid var(--edge)}.steps{margin-left:0}
+ #cobbM{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr) auto}.mside{border-left:0;border-top:1px solid var(--edge);max-height:34vh}
+ #hero img{right:0;height:84%}.bubble{max-width:62%;left:4%;font-size:14px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="scene"></div>
+<header class="hud" id="hud"></header>
+<main>
+  <section class="box" id="box" aria-label="X 光片">
+    <svg id="film" viewBox="0 0 300 560" preserveAspectRatio="xMidYMid meet" role="img" aria-label="全脊柱站立 PA 示意圖"></svg>
+    <img id="xr" alt="">
+    <div id="hero"><div class="bubble" id="heroSay"></div><img src="img/theme/nurse.png" alt="護理師小喬"></div>
+    <div class="tag" id="tag"></div>
+    <div class="thumbs" id="thumbs"></div>
+  </section>
+  <section class="chart" id="chart"></section>
+</main>
+
+<div class="modal" id="cobbM" role="dialog" aria-modal="true" aria-label="Cobb 角量角器">
+  <div class="mhead"><h3>量 Cobb 角</h3>
+    <button data-cm="cobb" aria-pressed="true">畫終板線</button><button data-cm="pan" aria-pressed="false">移動</button>
+    <button id="cZin" aria-label="放大">＋</button><button id="cZout" aria-label="縮小">－</button><button id="cFit">符合畫面</button>
+    <button id="cUndo">復原</button><button class="done" id="cDone">完成</button></div>
+  <div class="mview" id="mview"><canvas id="cb"></canvas><canvas id="co"></canvas><div class="minstr"><span id="cInstr"></span></div></div>
+  <div class="mside"><p class="note" style="margin-top:0">依序點：上端椎「上終板」兩端，下端椎「下終板」兩端。按住端點可微調。端椎是彎曲頭尾最傾斜的椎體（SRS 測量原則）。</p><div id="cList"></div><button id="cClear" style="width:100%">全部清除</button></div>
+</div>
+
+<div class="modal" id="lenkeM" role="dialog" aria-modal="true" aria-label="Lenke 分型計算器">
+  <div class="lk">
+    <div class="row" style="margin-top:0;justify-content:space-between"><h2>Lenke 分型計算器</h2><button class="ghost" id="lClose">關閉</button></div>
+    <p class="note">站立 Cobb 會自動帶入你剛才量的數值，其餘請依片子與題目資料輸入。</p>
+    <div class="grid" id="lGrid"></div>
+    <p class="sec">矢狀面（側位片，後凸為正）</p>
+    <div class="g3"><div><label for="k25">T2–T5</label><input id="k25" type="number" inputmode="text"></div><div><label for="k1002">T10–L2</label><input id="k1002" type="number" inputmode="text"></div><div><label for="k512">T5–T12</label><input id="k512" type="number" inputmode="text"></div></div>
+    <p class="sec">Lumbar modifier（CSVL 與腰椎 apex）</p>
+    <div class="lms"><label><input type="radio" name="lm" value="A">A：在兩側 pedicle 之間</label><label><input type="radio" name="lm" value="B">B：觸及 apex 椎體</label><label><input type="radio" name="lm" value="C">C：完全在 apex 椎體外</label></div>
+    <div id="lRes" style="margin-top:14px"></div>
+    <div class="row"><button class="go" id="lUse">用這個分型作答</button></div>
+  </div>
+</div>
+
+<script>
+{
+const LV=['T1','T2','T3','T4','T5','T6','T7','T8','T9','T10','T11','T12','L1','L2','L3','L4','L5'];
+const $=id=>document.getElementById(id);
+const R='img/real/';
+const SCN={wait:'img/theme/wait.jpg',consult:'img/theme/consult.jpg',xray:'img/theme/xray.jpg',mri:'img/theme/mri.jpg',desk:'img/theme/desk.jpg'};
+const OLD=[
+{id:'c1',plan:'Lenke 1CN → STF，T4–L1 PSF；concave rod 多彎以重建 kyphosis，facetectomy ± apical Ponte；MEP 下降時先處理 MAP 與麻醉，再放鬆矯正。',title:'學校篩檢轉介的 14 歲女孩',sub:'標準 AIS：從分型到開刀',who:'14 歲女性 · 初經後 1 年 · 學校脊椎篩檢轉介',
+ off:[0,1,4,8,14,20,25,28,25,19,10,3,-5,-13,-15,-10,-3],shoulder:-8,
+ stages:[
+ {name:'門診',note:['主訴：右肩比左肩高，彎腰時右背隆起。無疼痛、無麻木。','理學檢查：Adams test 右胸 rib hump，神經學檢查正常，腹壁反射對稱，無咖啡斑。','X 光：Right MT T6–T12 58°；PT 22°；Lumbar L1–L4 36°。'],
+  items:[
+  {q:'下列哪一個發現出現時，最該讓你懷疑「這可能不是 AIS」？',opts:[['右側胸彎合併右肩較高',0,'這正是典型 AIS 的表現。'],['左側胸彎合併腹壁反射不對稱',100,'對。左胸彎、腹壁反射異常、疼痛、男性、快速進展都是警訊，應安排全脊髓 MRI 排除 syrinx、Chiari、腫瘤。'],['Adams test 有 rib hump',0,'Rib hump 是旋轉造成，AIS 本來就有。'],['14 歲女性',0,'這是 AIS 最典型的族群。']]},
+  {q:'MT 58°。依目前的治療指引，下一步？',opts:[['繼續背架治療',0,'> 50° 的彎曲成年後仍會持續進展，背架已不是主要選項。'],['建議手術矯正',100,'對。> 50° 的自然病史是持續進展，手術為標準治療。'],['觀察，半年後追蹤',0,'58° 已在手術範圍。']]}]},
+ {name:'骨齡',note:['手部 X 光：所有指骨骨骺都已 capped，遠端指骨的生長板開始閉合。','骨盆：Risser 2，三叉軟骨已閉合。'],
+  items:[
+  {q:'依 Sanders（SSMS）分期，這是第幾期？',opts:[['第 3 期',0,'第 3 期是骨骺 capped 剛開始，約等於 PHV。'],['第 5 期',40,'第 5 期是全部 capped 但生長板仍開。'],['第 6 期',100,'對。遠端指骨生長板開始閉合 = Sanders 6，已過 PHV。'],['第 8 期',0,'第 8 期是遠端橈骨也閉合，骨骼成熟。']]},
+  {q:'Sanders 6、Risser 2、MT 58°。PSF 還是 VBT？',opts:[['VBT：她還在長',0,'已過 PHV、剩餘生長少，VBT 能利用的 growth modulation 有限，58° 也偏大。'],['PSF',100,'對。已過 PHV、彎曲 58°，PSF 是首選。VBT 適合仍在 PHV 前後、彎曲較柔軟的病人。']]}]},
+ {name:'分型',note:['PT 22° → bending 12°；T2–T5 kyphosis +8°','MT 58° → bending 32°','TL/L 36° → bending 8°；lumbar apex 完全在 CSVL 外','T5–T12 kyphosis 18°；T10–L2 kyphosis +4°'],
+  items:[{kind:'lenke',ans:{t:'1',l:'C',s:'N'},why:{t:'只有 MT 是 structural（PT bending 12°、TL/L bending 8° 皆 < 25°，且無 kyphosis ≥ +20°）。',l:'lumbar apex 完全在 CSVL 外。',s:'T5–T12 kyphosis 18°，介於 10–40°。'}}]},
+ {name:'融合範圍',note:['右肩較高。MT/L Cobb ratio 58/36 ≈ 1.6。','腰椎彎 bending 後 8°，無 TL kyphosis。'],
+  items:[
+  {q:'要做 selective thoracic fusion（只融合 MT）嗎？',opts:[['要，STF',100,'對。MT/L ratio > 1.2、腰椎彎柔軟（< 50–60°）、無 TL kyphosis，符合 STF 條件。'],['不要，胸腰一起融合',20,'可以矯正，但犧牲腰椎活動節段。本例符合 STF 條件。']]},
+  {kind:'levels',uiv:{T4:[100,'對。右肩高時，UIV 可放低到 T4（Baghdadi 與 Trobisch 一致）。'],T5:[80,'可接受，Baghdadi 也認為 T5 合理。'],T3:[60,'右肩高時不需要往上到 T3，多融合一節。'],T2:[40,'太高：右肩高的病人融合到 T2，矯正後左肩可能被抬高。']},uivElse:[20,'UIV 太低，接近彎曲上端或 apex，上方容易失代償。'],
+   liv:{L1:[100,'對。Modifier C 融合到 LTV（本例 L1），水平且 derotated 的 LIV 讓腰椎自行矯正。'],T12:[60,'SV-1 是 modifier A/B 的選擇；C 型較短的 LIV 會增加 adding-on 風險。'],L2:[70,'多犧牲一節活動節段。'],L3:[30,'已進入腰椎彎，失去選擇性融合的意義。']},livElse:[0,'LIV 太短，停在彎曲內。'],
+   late:{liv:'兩年後回診：LIV 以下 distal adding-on，腰椎彎增加，需要延長融合。'}}]},
+ {name:'矯正',note:['術前 T5–T12 kyphosis 18°（偏 hypokyphotic）。','MT bending 32°（柔軟度約 45%）。'],
+  items:[
+  {q:'Differential rod contouring：哪一支 rod 要彎得較多？',opts:[['Concave rod 彎較多',100,'對。Concave rod 多彎、convex rod 少彎，置入與 derotation 後同時把胸椎推回 kyphosis、壓低 rib hump。'],['Convex rod 彎較多',0,'相反。Convex 側彎多會加重 hypokyphosis。'],['兩支一樣',30,'兩支一樣仍能矯正，但重建 kyphosis 的效果較差。']]},
+  {q:'需要哪一級截骨？',opts:[['Facetectomy，必要時 apex 加 Ponte',100,'對。AIS 多數這樣就夠；Ponte 也有助於改善 hypokyphosis。'],['PSO',0,'PSO 用於僵硬的矢狀面變形，AIS 很少需要。'],['VCR',0,'VCR 留給極僵硬、嚴重的彎曲，神經風險高。']]}]},
+ {name:'術中',note:['完成 rod derotation 與 DVR 後，監測人員報告：雙下肢 MEP 振幅下降約 80%，SSEP 尚穩定。'],
+  items:[
+  {q:'倒數 20 秒。你的第一步？',time:20,opts:[['提升 MAP、確認麻醉藥物與體溫',100,'對。先排除可逆的全身因素，同時請團隊進入 checklist。'],['立刻拔除所有 rod',30,'可能需要，但應先處理 MAP 與麻醉因素，並先放鬆矯正力量。'],['馬上做 wake-up test',20,'是後續步驟，不是第一步。'],['繼續完成手術，術後再看',0,'危險。MEP 下降是需要立即處理的警訊。']]},
+  {q:'MAP 已提升，MEP 仍未恢復。下一步？',time:20,opts:[['釋放矯正力量，檢查螺釘位置',100,'對。放鬆 derotation，檢查有無 medial breach；仍未恢復再考慮 wake-up test 或移除植入物。'],['再等 30 分鐘觀察',0,'時間就是脊髓。'],['加上更多 derotation 完成矯正',0,'會加重脊髓牽拉。']]}]}
+ ]},
+{id:'c2',title:'被當成 AIS 的 14 歲男孩',sub:'真實文獻病例：Chiari I + syrinx',who:'14 歲男性 · 原本被認為是特發性脊柱側彎 · 右側胸腰彎',lock:300,
+ plan:'非典型表現 → 全脊髓 MRI；Chiari I（小腦扁桃體低於 McRae line 19 mm）合併 syringomyelia → 先轉神經外科評估減壓，再處理彎曲。',
+ off:[0,1,3,6,10,14,18,22,26,28,27,23,16,8,2,-1,0],shoulder:-3,
+ src:{t:'Mohanty SP, et al. Pattern of syringomyelia in presumed idiopathic and congenital scoliosis. Asian Spine J 2020（CC BY-NC 4.0，僅限非商業教學），Fig. 1',u:'https://pmc.ncbi.nlm.nih.gov/articles/PMC8696068'},
+ stages:[
+ {name:'門診',img:'img/moh_xr.jpg',note:['14 歲男孩，被轉介時診斷為「特發性」脊柱側彎。','X 光（A、B）：右側胸腰彎。'],
+  items:[{q:'哪些表現應該讓你安排全脊髓 MRI？',opts:[['只有疼痛',20,'疼痛是其中之一，但不只如此。'],['男性、左胸彎、異常神經學檢查（腹壁反射）、疼痛、快速進展、hyperkyphosis 都是',100,'對。男性本身就是非典型因素之一；這位病人最後在 MRI 發現 Chiari I 與 syrinx。'],['只要是 AIS 都不必做',0,'典型 AIS 可不做，但非典型表現必須排除神經軸病灶。']]},
+  {q:'下一步？',opts:[['開始背架治療',0,'先排除神經軸病灶。'],['安排全脊髓 MRI',100,'對。'],['直接安排 PSF',0,'沒有排除 syrinx、Chiari 前不應開刀。']]}]},
+ {name:'MRI',img:'img/moh_mri.jpg',note:['MRI（C）：小腦扁桃體低於 McRae line 19 mm。','（D）頸髓內 syrinx，紅線為最大擴張處直徑。'],
+  items:[{q:'診斷？',opts:[['Chiari I malformation 合併 syringomyelia',100,'對。'],['脊髓腫瘤',10,'影像是 tonsillar herniation 與髓內空洞。'],['正常變異',0,'19 mm 遠超過正常範圍（> 5 mm 即為 Chiari I）。']]},
+  {q:'處理順序？',opts:[['先轉神經外科評估 posterior fossa decompression，再評估彎曲',100,'對。減壓後部分年幼病人的彎曲可改善；直接矯正神經風險高。'],['先做脊椎矯正手術',0,'未處理 syrinx 就矯正，脊髓受牽拉的風險高。'],['只做背架',10,'忽略了真正的病因。']]}]}
+ ]}
+,{id:'c3',title:'Risser 0 的 13 歲女孩',sub:'真實文獻病例：術後 distal adding-on',who:'13 歲女性 · Lenke 1A · Risser 0 · SSV = L2',
+ plan:'Lenke 1A、Risser 0：剩餘生長多，LIV 應到 SSV（L2）。原文病例融合到 L1（SSV 近端一節），3 個月出現 adding-on，4 年後進展。若進展且失衡，可 revision 延長到 LIV+1。',
+ off:[0,1,4,9,15,21,26,28,25,18,10,4,0,-2,-2,-1,0],shoulder:0,
+ src:{t:'Qin X, et al. Natural history of postoperative adding-on in AIS. BioMed Res Int 2018:3247010（CC BY），Figure 1',u:'https://pmc.ncbi.nlm.nih.gov/articles/PMC5896284'},
+ stages:[
+ {name:'骨齡',img:'img/qin_a.jpg',note:['原文：13 歲女孩，Lenke 1A，Risser 0，SSV 為 L2（紅線為 CSVL）。','教學補充：Risser 0 時再看三叉軟骨與手部 X 光；本題假設三叉軟骨未閉合。'],
+  items:[{q:'她在生長曲線的哪個位置？',opts:[['已過 PHV，生長接近結束',0,'Risser 0、三叉軟骨未閉合表示仍在 PHV 前後。'],['正在 PHV 前後，剩餘生長多',100,'對。'],['骨骼已成熟',0,'Risser 0 不是成熟，而是還沒開始骨化。']]},
+  {q:'這個成熟度對融合範圍的意義？',opts:[['剩餘生長多，LIV 選太短時 adding-on 風險高',100,'對。Qin 等人發現 Risser 低、三叉軟骨未閉合、LIV 在 SSV 近端，與進展性 adding-on 相關。'],['沒有影響，按 Lenke 選就好',0,'成熟度會改變 LIV 的安全範圍。'],['應該等她骨骼成熟再開刀',30,'仍在成長，等待通常只會讓彎曲更大。']]}]},
+ {name:'融合範圍',note:['肩膀等高，選擇 STF。SSV = L2。','在示意圖上點選 UIV 與 LIV。'],
+  items:[{kind:'levels',uiv:{T4:[100,'對。肩膀等高時 T4 即可。'],T5:[80,'可接受。'],T3:[60,'多融合一節。'],T2:[40,'肩膀等高時不需要到 T2。']},uivElse:[20,'UIV 太低，接近彎曲上端。'],
+   liv:{L2:[100,'對。剩餘生長多的病人，LIV 到 SSV 可降低進展性 adding-on 風險。'],L1:[40,'這正是原文病例的選擇：LIV 在 SSV 近端一節，術後出現進展性 adding-on。'],L3:[50,'安全但多犧牲一節。'],T12:[10,'太短。']},livElse:[0,'LIV 太短，停在彎曲內。'],
+   late:{liv:'原文病例同樣融合到 L1，3 個月後出現 adding-on，4 年後持續進展。'}}]},
+ {name:'術後 3 個月',img:'img/qin_c.jpg',note:['原文病例融合到 L1（SSV 近端一節）。','3 個月：LIV 下方第一個椎間盤角度 6.8°（紅線）。'],
+  items:[{q:'這是什麼？',opts:[['Distal adding-on',100,'對。融合區下方的椎體被「加入」彎曲，椎間盤楔形變大。'],['Proximal junctional kyphosis',0,'PJK 在 UIV 上方、矢狀面。'],['Crankshaft phenomenon',20,'Crankshaft 是極年幼病人前柱持續生長造成的旋轉加重，與此不同。'],['Rod 斷裂',0,'影像上 rod 完整。']]}]},
+ {name:'4 年後',img:'img/qin_d.jpg',note:['4 年追蹤：椎間盤角度增加到 12.2°。'],
+  items:[{q:'Risser 0 且 LIV 在 SSV 近端的 adding-on，最可能的自然病程？',opts:[['持續進展',100,'對，本例由 6.8° 進展到 12.2°。同篇 Figure 2 的 Risser 3 病人，adding-on 則在 2.4 年後由 10.6° 改善到 2.8°。'],['大多會自行改善',30,'較成熟的病人可能改善，但 Risser 0 者常會進展。'],['一定維持不變',0,'與文獻不符。']]}]},
+ {name:'Revision',img:'img/elr_all.jpg',src:{t:'El Rachkidi R, Silvestre C, Roussouly P. Early revision surgery for distal adding-on correction in Lenke 1 and 2 AIS. Cureus 2022;14:e30960（CC BY 4.0），Figure 4',u:'https://pmc.ncbi.nlm.nih.gov/articles/PMC9713720'},note:['另一篇文獻的病例（Lenke 1C）。a：術前。b：術後 6 個月，LIV 下方椎間盤過度楔形，合併 distal junctional kyphosis，軀幹失衡。c：revision 後 26 個月。'],
+  items:[{q:'作者對這類早期、進展性的 adding-on 如何處理？',opts:[['Revision，向遠端延長一節到 LIV+1',100,'對。該系列 18 例以延長一節的 revision 改善了局部與整體平衡。'],['終身背架',0,'術後 adding-on 背架效果有限。'],['再觀察十年',20,'無症狀、穩定者可觀察；但有進展與失衡時應考慮 revision。']]}]}
+ ]}
+,{id:'c4',title:'腰間不對稱的 14 歲女孩',sub:'真實文獻病例：Lenke 5C',who:'14 歲女性 · 胸腰彎 T11–L4',lock:300,
+ plan:'Lenke 5C → selective lumbar fusion，原文病例融合 T11–L3。術後 3 個月 LIV 下方椎間盤角度增加，加做背架 12 個月，24 個月時穩定。',
+ off:[0,1,3,5,7,8,8,6,3,-2,-9,-17,-25,-28,-24,-14,-4],shoulder:5,
+ src:{t:'Hua W, et al. Distal adding-on after surgery in Lenke 5C AIS: clinical and radiological outcomes. BMC Musculoskelet Disord 2022（CC BY 4.0），Fig. 1',u:'https://link.springer.com/article/10.1186/s12891-022-05559-4'},
+ stages:[
+ {name:'分型',img:'img/hua_A.jpg',note:['原文：TL/L 彎 T11–L4，Cobb 45.4°（黃線）；L3 tilt 19.2°。','教學補充：MT 20°（bending 6°），lumbar apex 完全在 CSVL 外，T10–L2 無 kyphosis。'],
+  items:[{kind:'lenke',ans:{t:'5',l:'C',s:'N'},why:{t:'只有 TL/L 是 structural（MT bending 6°）。',l:'lumbar apex 完全在 CSVL 外。',s:'無 kyphosis ≥ +20°，T5–T12 正常。'}}]},
+ {name:'融合範圍',note:['做 selective lumbar fusion。','Baghdadi：Lenke 5 UIV = UEV 或 UEV+1；LIV 在 lumbar apex 下至少一節、且 L3–4 disc 向 concave 打開時選 L3。'],
+  items:[{kind:'levels',uiv:{T11:[100,'對。UIV = UEV（T11），與原文相同。'],T12:[90,'UEV+1 也有文獻支持。'],T10:[60,'多融合一節。']},uivElse:[20,'UIV 選擇不當：避免停在 kyphosis apex，也不要在彎曲中間。'],
+   liv:{L3:[100,'對，與原文相同。L3 在 apex 下一節以上，保留 L3–4 活動。'],L4:[70,'也合理，但犧牲 L3–4；L3 vs L4 應與家屬共同決策。'],L2:[20,'太短，停在彎曲內。']},livElse:[0,'LIV 選擇不當。'],
+   late:{liv:'LIV 太短：術後腰椎彎殘留、LIV 下方椎間盤楔形變大。'}}]},
+ {name:'術後 3 個月',img:'img/hua_C.jpg',note:['原文病例融合 T11–L3。術後 1 週 Cobb 27.1°，LIV 下方椎間盤角度（Angle 2）3.9°。','3 個月：Cobb 29.2°，Angle 2 增加到 9.4°。'],
+  items:[{q:'LIV 下方椎間盤角度 3 個月內由 3.9° 增加到 9.4°。最好的描述是？',opts:[['Distal adding-on 的早期表現',100,'對。'],['正常術後變化，不必理會',20,'需要密切追蹤。'],['螺釘鬆脫',0,'影像沒有鬆脫跡象。']]}]},
+ {name:'24 個月',img:'img/hua_D.jpg',note:['24 個月：Cobb 30.2°，Angle 2 回到 6.0°。'],
+  items:[{q:'術後 3 個月起，這位病人做了什麼處理？',opts:[['背架 12 個月',100,'對。原文病例術後 3 個月開始背架 12 個月，24 個月時維持穩定。'],['立即 revision 延長到 L4',0,'原文沒有 revision。'],['完全不處理',20,'原文有加做背架。']]}]}
+ ]}
+,{id:'c5',plan:'Lenke 2AN、左肩高 → T2–T12 PSF；以 temporary rod 平衡 PT 與 MT 的矯正。',title:'左肩比較高的 15 歲女孩',sub:'Lenke 2：雙胸彎與肩膀平衡',who:'15 歲女性 · Risser 3 · 左肩較高',lock:600,
+ off:[0,-6,-10,-9,-4,6,16,24,26,22,14,6,0,-4,-5,-3,-1],shoulder:8,
+ stages:[
+ {name:'分型',note:['PT（T2–T5，左凸）35°，bending 28°。','MT（T5–T12，右凸）62°，bending 38°。','Lumbar 25°，bending 5°；lumbar apex 在 pedicle 線之間。T5–T12 kyphosis 22°。'],
+  items:[{kind:'lenke',ans:{t:'2',l:'A',s:'N'},why:{t:'PT bending 28° ≥ 25°，PT 與 MT 都是 structural。',l:'lumbar apex 在兩條 pedicle 線之間。',s:'T5–T12 kyphosis 22°。'}}]},
+ {name:'融合範圍',note:['左肩較高。SV = T12。'],
+  items:[{kind:'levels',uiv:{T2:[100,'對。Structural PT 加上左肩高，UIV 到 T2 才能控制左肩。'],T3:[50,'左肩高時 T3 不夠高，矯正 MT 會把左肩推得更高。']},uivElse:[10,'UIV 太低，沒有包含 structural PT。'],
+   liv:{T12:[100,'對。Modifier A：SV 或 SV-1。'],T11:[90,'SV-1，也合理。'],L1:[70,'多融合一節。'],L2:[40,'過長。']},livElse:[0,'LIV 太短。'],
+   late:{uiv:'左肩更高、頸部不對稱，病人抱怨外觀。'}}]},
+ {name:'矯正',note:['置入 MT 的 rod 時，左肩被明顯推高。'],
+  items:[{q:'怎麼辦？',opts:[['先以 temporary rod 控制 PT，平衡 MT 與 PT 的矯正量',100,'對。Baghdadi 建議 Lenke 2 可用 temporary rod，避免 MT 矯正把左肩頂高。'],['盡量把 MT 矯正到 0°',0,'MT 過度矯正會讓 PT 無法跟上，左肩更高。'],['不管它，術後會自己平',20,'肩膀平衡術後確實會改善，但術中仍應平衡 PT 與 MT。']]}]}
+ ]}
+,{id:'c6',title:'背部突起的 15 歲男孩',sub:'真實文獻病例：NF-1 dystrophic kyphoscoliosis',who:'15 歲男性 · 6 歲時診斷 NF-1 · Risser 3',lock:900,
+ plan:'NF-1 dystrophic kyphoscoliosis：CT 發現 T8 rib head 脫位進入椎管。原文作法：T1–L1 後路融合（遠端 pedicle screw、T1–T2 supralaminar hook），所有融合節段 SPO，矯正前先 T7–T8 hemilaminectomy 並切除脫位的 rib head。',
+ off:[0,0,1,4,12,24,36,40,30,14,5,1,0,-1,-1,0,0],shoulder:0,
+ src:{t:'Chong KL, Lam KS, Zuki Z. Dystrophic scoliosis in neurofibromatosis and rib-head resection: a case report. Malays Orthop J 2017;11(3):59–62（CC BY）',u:'https://pmc.ncbi.nlm.nih.gov/articles/PMC5753533'},
+ stages:[
+ {name:'門診',img:'img/chong_pre.jpg',note:['6 歲發現脊椎變形並診斷 NF-1；進入青春期生長後彎曲快速惡化。TLSO 背架穿了 12 個月。','神經學檢查：雙下肢 hyperreflexia，腹壁反射正常。','X 光：右側上胸椎短而銳角的側彎 64°（T5–T9），kyphosis 74°（T4–T11）。Bending 可矯正 > 50%。'],
+  items:[{q:'診斷？',opts:[['AIS 合併 Scheuermann',0,'NF-1 病史加上短而銳角的 kyphoscoliosis，不是 AIS。'],['NF-1 dystrophic kyphoscoliosis',100,'對。短、銳角、合併 kyphosis 的上胸彎是 dystrophic 型態。'],['先天性脊柱側彎',20,'先天性要看到椎體形成或分節異常。']]},
+  {q:'雙下肢 hyperreflexia。術前影像？',opts:[['只要站立 X 光',0,'不夠。'],['全脊椎 CT + MRI',100,'對。評估 rib head 脫位、dural ectasia、neurofibroma 與椎管寬度。'],['骨掃描',0,'不是主要工具。']]}]},
+ {name:'CT / MRI',img:'img/chong_ct.jpg',note:['CT（a）：右側 T8 rib head 向背側脫位進入椎管（箭頭）。','MRI（b）：硬膜被壓凹，但無明顯脊髓壓迫；apex T7–T8 椎管很窄。無 dural ectasia。T4 凹側有 2 cm neurofibroma。'],
+  items:[{q:'矯正前怎麼處理這個 rib head？',opts:[['先在 T7–T8 做 hemilaminectomy，切除脫位的 rib head，再矯正',100,'對，這是原文作法。是否一定要切除仍有爭議，但矯正時 rib head 可能被推向脊髓。'],['直接矯正，不必理會',10,'矯正與 derotation 可能讓 rib head 壓迫脊髓。'],['繼續背架',0,'背架已失敗，彎曲仍快速進展。']]}]},
+ {name:'融合範圍',note:['在示意圖上點選 UIV 與 LIV。'],
+  items:[{kind:'levels',uiv:{T1:[100,'對，原文融合到 T1（T1–T2 用 supralaminar hook）。上胸 kyphosis 需要高位 UIV。'],T2:[80,'接近；原文到 T1。'],T3:[50,'對 T4–T11 的 74° kyphosis 來說太低，PJK 風險高。']},uivElse:[10,'UIV 太低，未涵蓋 kyphosis。'],
+   liv:{L1:[100,'對，原文 LIV 為 L1，越過 kyphosis 下端。'],T12:[70,'接近，但 kyphosis 到 T11，LIV 停在 T12 的 DJK 風險較高。'],L2:[70,'多融合一節。']},livElse:[0,'LIV 太短，停在 kyphosis 內。'],
+   late:{liv:'LIV 停在 kyphosis 內，術後出現 distal junctional kyphosis。',uiv:'UIV 太低，上方出現 proximal junctional kyphosis。'}}]},
+ {name:'術後',img:'img/chong_post.jpg',note:['原文：T1–L1 後路融合，矯正後無神經學缺損，術前的下肢反射亢進在術後消失。'],
+  items:[{q:'這個 bending 可矯正 > 50% 的 kyphoscoliosis，原文用了哪種截骨？',opts:[['所有融合節段做 Smith-Petersen osteotomy（SPO）',100,'對，配合 cantilever、derotation 與 apical convex rod。'],['PSO',20,'彎曲仍有柔軟度，不需要三柱截骨。'],['VCR',0,'神經風險高，本例不需要。']]}]}
+ ]}];
+const ims=(k,ann)=>['pa','lat','br','bl'].map((v,i)=>({src:R+k+'_'+v+'.jpg',ans:R+k+'_'+v+'_ans.jpg',l:['站立 PA','側位','右 bending','左 bending'][i]}));
+const REAL=[
+{id:'r2b',real:1,title:'雙胸彎的 14 歲女孩',sub:'本院真實病例 · 量 Cobb → 分型',who:'14 歲女性 · 站立全脊椎 PA、側位與 bending 片',
+ plan:'作者測量：PT 38.3°、MT 48.8°、TL/L 28°；T5–T12 後凸僅 1.7°。分型 Lenke 2B−：PT 與 MT 皆為 structural，胸椎 hypokyphosis。',
+ off:[0,-6,-10,-9,-4,6,16,24,26,22,14,6,0,-4,-5,-3,-1],shoulder:6,
+ stages:[
+ {name:'測量',scene:'xray',imgs:ims('r2b'),note:['醫師，片子都照好了。請先在站立 PA 片上量出三個彎曲的 Cobb 角。','打開「量 Cobb」，每量完一條就在右側選好區域（PT、MT 或 TL/L）。'],
+  items:[{kind:'measure',img:R+'r2b_pa.jpg',ans:{PT:38.3,MT:48.8,'TL/L':28}}]},
+ {name:'分型',scene:'xray',imgs:ims('r2b'),note:['作者在 bending 片上判定 PT 為 structural；TL/L 在 bending 上為 14.1°。','側位片：T2–T5 約 8.1°，T5–T12 約 1.7°。','Lumbar apex：CSVL 觸及 apex 椎體。'],
+  items:[{kind:'lenke',ans:{t:'2',l:'B',s:'−'},why:{t:'PT 與 MT 都是 structural，TL/L 不是。',l:'CSVL 觸及腰椎 apex 椎體。',s:'T5–T12 只有 1.7°，小於 +10°，屬 hypokyphosis。'}}]},
+ {name:'手術計畫',scene:'consult',imgs:ims('r2b'),note:['Lenke 2B−，胸椎幾乎沒有後凸。'],
+  items:[{q:'Lenke 2 的 UIV 一般選哪裡？',opts:[['T2',100,'對。Structural PT 要納入融合，UIV 通常到 T2（Baghdadi）。'],['T4',20,'沒有包含 structural PT，術後左肩容易被抬高。'],['T6',0,'太低。']]},
+  {q:'Sagittal modifier 為 −（hypokyphosis），矯正時的重點？',opts:[['重建胸椎後凸：concave rod 多彎，必要時 apex 加 Ponte',100,'對。Hypokyphotic 胸彎矯正時要同時把後凸找回來。'],['盡量把 rod 彎直',0,'會加重 hypokyphosis（flatback）。'],['不必考慮矢狀面',0,'矢狀面平衡與冠狀面同樣重要。']]}]}
+ ]},
+{id:'r5c',real:1,title:'腰間不對稱的 15 歲女孩',sub:'本院真實病例 · 量 Cobb → 分型',who:'15 歲女性 · 胸腰彎為主',
+ plan:'作者測量：MT 29.2°、TL/L 51.2°。分型 Lenke 5CN；TL/L 為 major curve，可考慮 selective lumbar fusion（UIV = UEV，LIV 依 L3 準則）。',
+ off:[0,1,3,5,7,8,8,6,3,-2,-9,-17,-25,-28,-24,-14,-4],shoulder:5,
+ stages:[
+ {name:'測量',scene:'xray',imgs:ims('r5c'),note:['醫師，這位是腰間不對稱來的。請在站立 PA 片上量 MT 與 TL/L。'],
+  items:[{kind:'measure',img:R+'r5c_pa.jpg',ans:{MT:29.2,'TL/L':51.2}}]},
+ {name:'分型',scene:'xray',imgs:ims('r5c'),note:['Bending：MT 18.2°，TL/L 22.2°。','側位片：上胸椎 12°，胸椎後凸 20.3°。','Lumbar apex 完全在 CSVL 外。'],
+  items:[{kind:'lenke',ans:{t:'5',l:'C',s:'N'},why:{t:'TL/L 是 major，MT bending 18.2° < 25°，非 structural。',l:'腰椎 apex 完全在 CSVL 外。',s:'胸椎後凸在 10–40° 之間。'}},
+  {q:'TL/L 在 bending 上只剩 22.2°（< 25°），為什麼仍是 structural？',opts:[['Major curve 依定義一律為 structural',100,'對。25° 的 bending 標準只用來判斷 minor curve。'],['因為它在腰椎',0,'與位置無關。'],['其實不是，應該改判 Lenke 1',0,'TL/L 51.2° 比 MT 大，是 major curve。']]}]},
+ {name:'手術計畫',scene:'consult',imgs:ims('r5c'),note:['Lenke 5CN，考慮 selective lumbar fusion。'],
+  items:[{q:'Lenke 5 做 selective lumbar fusion，UIV 一般選？',opts:[['UEV（或 UEV+1）',100,'對（Baghdadi）。避免停在 kyphosis apex。'],['T2',0,'Lenke 5 不需要融合上胸椎。'],['Apex',0,'不可停在彎曲 apex。']]},
+  {q:'什麼情況下 LIV 可以停在 L3？',opts:[['L3 在 lumbar apex 下至少一節，且 bending 時 L3–4 椎間盤向 concave 側打開',100,'對，否則選 L4，並與家屬共同決策。'],['只要 L3 有螺釘空間',0,'不是判斷標準。'],['L3 永遠不行',0,'符合條件時 L3 可保留 L3–4 活動。']]}]}
+ ]},
+{id:'r4c',real:1,title:'三個彎的 13 歲女孩',sub:'本院真實病例 · 量 Cobb → 分型',who:'13 歲女性 · 嚴重的三彎曲',
+ plan:'作者測量：PT 31.4°、MT 77.3°、TL/L 69°；三個彎在 bending 片上都仍 ≥ 25°。分型 Lenke 4CN（triple major）。',
+ off:[0,-5,-9,-8,-2,10,22,30,28,20,8,-6,-20,-30,-28,-16,-4],shoulder:-4,
+ stages:[
+ {name:'測量',scene:'xray',imgs:ims('r4c'),note:['醫師，這位的彎曲很大。請在站立 PA 片上量 PT、MT、TL/L。'],
+  items:[{kind:'measure',img:R+'r4c_pa.jpg',ans:{PT:31.4,MT:77.3,'TL/L':69}}]},
+ {name:'分型',scene:'xray',imgs:ims('r4c'),note:['Bending：PT、MT、TL/L 三個彎在 bending 片上都仍 ≥ 25°（見作者標註）。','側位片：胸椎後凸約 28.6°。','Lumbar apex 完全在 CSVL 外。'],
+  items:[{kind:'lenke',ans:{t:'4',l:'C',s:'N'},why:{t:'PT、MT、TL/L 三個彎都是 structural（triple major）。',l:'腰椎 apex 完全在 CSVL 外。',s:'胸椎後凸在 10–40° 之間。'}}]},
+ {name:'手術計畫',scene:'consult',imgs:ims('r4c'),note:['MT 77° 在 bending 上仍約 68°，相當僵硬。'],
+  items:[{q:'Triple major 的融合範圍原則？',opts:[['UIV 約 T2，LIV 依 L3 準則選 L3 或 L4',100,'對（Baghdadi Table 3）。三個 structural curve 都要納入。'],['只融合 MT',0,'PT 與 TL/L 也是 structural。'],['T4 到 L1',10,'未包含 structural PT 與 TL/L。']]},
+  {q:'僵硬的大彎曲，常用哪種方式增加矯正？',opts:[['多節段 Ponte osteotomy',100,'對。必要時再考慮更高級截骨。'],['不截骨，靠 rod 硬拉',0,'容易螺釘拔出、神經風險增加。'],['直接 VCR',20,'VCR 風險高，通常留給更僵硬嚴重的彎曲。']]}]}
+ ]},
+{id:'r6c',real:1,title:'腰彎比胸彎大的 13 歲女孩',sub:'本院真實病例 · 量 Cobb → 分型',who:'13 歲女性 · 胸彎加腰彎',
+ plan:'作者測量：PT 12.8°、MT 43°、TL/L 62.2°；MT 在 bending 上 25.8°（剛好 ≥ 25°）。分型 Lenke 6CN，MT 與 TL/L 都需融合。',
+ off:[0,1,3,5,9,13,17,19,17,11,2,-10,-22,-30,-28,-17,-5],shoulder:-3,
+ stages:[
+ {name:'測量',scene:'xray',imgs:[{src:R+'r6c_pa.jpg',ans:R+'r6c_pa_ans.jpg',l:'站立 PA'},{src:R+'r6c_lat.jpg',ans:R+'r6c_lat_ans.jpg',l:'側位'},{src:R+'r6c_br.jpg',ans:R+'r6c_br_ans.jpg',l:'右 bending'},{src:R+'r6c_bl.jpg',ans:R+'r6c_bl_ans.jpg',l:'左 bending'}],note:['醫師，請在站立 PA 片上量 PT、MT、TL/L。'],
+  items:[{kind:'measure',img:R+'r6c_pa.jpg',ans:{PT:12.8,MT:43,'TL/L':62.2}}]},
+ {name:'分型',scene:'xray',imgs:[{src:R+'r6c_pa.jpg',ans:R+'r6c_pa_ans.jpg',l:'站立 PA'},{src:R+'r6c_lat.jpg',ans:R+'r6c_lat_ans.jpg',l:'側位'},{src:R+'r6c_br.jpg',ans:R+'r6c_br_ans.jpg',l:'右 bending'},{src:R+'r6c_bl.jpg',ans:R+'r6c_bl_ans.jpg',l:'左 bending'}],note:['Bending：PT 12.5°，MT 25.8°，TL/L 35.8°。','側位片：T5–T12 約 34.3°。','Lumbar apex 完全在 CSVL 外。'],
+  items:[{kind:'lenke',ans:{t:'6',l:'C',s:'N'},why:{t:'TL/L 是 major，MT bending 25.8° ≥ 25° 也是 structural。',l:'腰椎 apex 完全在 CSVL 外。',s:'T5–T12 在 10–40° 之間。'}},
+  {q:'MT bending 25.8°，只比 25° 多一點。這個邊界值的意義？',opts:[['MT 仍算 structural，所以是 Lenke 6 而不是 5，融合要包含 MT',100,'對。測量誤差約 5°，邊界病例要結合外觀、rotation 與 apical translation 判斷。'],['四捨五入不算，直接當 Lenke 5',20,'定義上 ≥ 25° 就是 structural；但邊界病例的確需要綜合判斷。'],['與手術無關',0,'是否為 structural 直接決定融合範圍。']]}]}
+ ]},
+{id:'rnm',real:1,title:'坐著來看診的 30 歲女性',sub:'本院真實病例 · 陷阱：這不是 AIS',who:'30 歲女性 · 嚴重脊柱側彎',
+ plan:'非特發性（症候群／神經肌肉型）脊柱側彎：長 C 型胸腰彎 111.4°、骨盆傾斜。術前全面評估，CT 規劃椎弓根；融合由上胸椎到骨盆（iliac／S2AI 固定）。',
+ off:[0,1,3,6,10,16,22,28,33,36,37,35,30,22,14,6,0],shoulder:-6,
+ stages:[
+ {name:'門診',scene:'consult',imgs:[{src:R+'nm_photo.jpg',l:'臨床照片'}],note:['醫師，這位病人是坐著來的，站久了不舒服。','請先看臨床照片。'],
+  items:[{q:'照片中哪些線索提示這「不是單純的 AIS」？',opts:[['坐姿下軀幹明顯塌向一側、長而大的 C 形彎曲、骨盆與軀幹不平衡',100,'對。長 C 形彎曲合併骨盆傾斜、坐姿失衡，是神經肌肉型或症候群型側彎的典型表現。'],['肩膀高低不同',10,'AIS 也常見，不是區分點。'],['背部有 rib hump',10,'AIS 也有，不是區分點。'],['看不出差別',0,'再看一次軀幹與骨盆的關係。']]},
+  {q:'術前除了全脊椎 X 光，最需要補的評估？',opts:[['神經學評估與全脊髓 MRI、肺功能、營養狀態，以及 CT 評估椎弓根',100,'對。非特發性側彎的術前評估要完整，CT 用來規劃細小、旋轉的椎弓根。'],['只要側位片',0,'不夠。'],['不必評估，直接手術',0,'風險很高。']]}]},
+ {name:'測量',scene:'xray',imgs:[{src:R+'nm_pa.jpg',ans:R+'nm_pa_ans.jpg',l:'站立 PA'}],note:['請量主彎曲的 Cobb 角。區域選哪個都可以。'],
+  items:[{kind:'measure',img:R+'nm_pa.jpg',ans:{any:111.4}}]},
+ {name:'手術計畫',scene:'consult',imgs:[{src:R+'nm_pa.jpg',ans:R+'nm_pa_ans.jpg',l:'站立 PA'}],note:['111° 的長 C 形彎曲，合併骨盆傾斜。'],
+  items:[{q:'這類合併骨盆傾斜的非特發性側彎，LIV 通常到哪裡？',opts:[['骨盆（iliac 或 S2AI 固定）',100,'對。骨盆傾斜時，融合到骨盆才能矯正坐姿平衡。'],['L3',10,'停在腰椎，骨盆傾斜無法矯正。'],['L5',40,'仍未處理骨盆傾斜。']]}]},
+ {name:'術後',scene:'desk',imgs:[{src:R+'nm_post.jpg',l:'術後 PA'}],note:['術後站立 PA 片。'],
+  items:[{q:'這位病人實際的融合範圍？',opts:[['上胸椎到骨盆（骨盆固定）',100,'對。'],['T10 到 L4',0,'看看下端的骨盆螺釘。'],['只融合胸椎',0,'融合延伸到骨盆。']]}]}
+ ]}
+];
+const CASES=[OLD[0],...REAL,...OLD.slice(1)];
+let RANKS=[];
+{const tot=CASES.reduce((a,c)=>a+c.stages.reduce((b,s)=>b+s.items.length*100,0),0);RANKS=[[0,'R1 住院醫師'],[Math.round(tot*.15/100)*100,'R3 住院醫師'],[Math.round(tot*.4/100)*100,'脊椎 Fellow'],[Math.round(tot*.75/100)*100,'小兒脊椎專家']]}
+
+let S={all:false,xp:0,best:{},screen:'title',ci:0,si:0,ii:0,ans:null,scores:[],late:[],uiv:null,liv:null,lk:{t:'',l:'',s:''},left:0,vi:0,meas:{},rev:false};
+try{const s=JSON.parse(localStorage.getItem('spine-rpg')||'null');if(s){S.xp=s.xp||0;S.best=s.best||{}}}catch(e){}
+const save=()=>{try{localStorage.setItem('spine-rpg',JSON.stringify({xp:S.xp,best:S.best}))}catch(e){}};
+const rank=x=>{let r=RANKS[0],n=null;for(let i=0;i<RANKS.length;i++){if(x>=RANKS[i][0]){r=RANKS[i];n=RANKS[i+1]||null}}return{r,n}};
+const C=()=>CASES[S.ci],ST=()=>C().stages[S.si],IT=()=>ST().items[S.ii];
+let tick=null;
+
+function sceneOf(){
+  if(S.screen==='title')return 'wait';if(S.screen==='end')return 'desk';
+  const st=ST();if(st.scene)return st.scene;const n=st.name;
+  return /門診/.test(n)?'consult':/MRI|CT/.test(n)?'mri':'xray';
+}
+function hud(){
+  const {r,n}=rank(S.xp),p=n?Math.round((S.xp-r[0])/(n[0]-r[0])*100):100;
+  let steps='';
+  if(S.screen==='stage')steps='<div class="steps" aria-label="關卡進度">'+C().stages.map((s,i)=>`<b class="${i<S.si?'d':i===S.si?'c':''}" title="${s.name}"></b>`).join('')+'</div>';
+  $('hud').innerHTML=`<img class="logo" src="img/theme/logo.png" alt="喬淂正骨科"><div class="rank">${r[1]}<small>${S.screen==='stage'?C().title+' · '+ST().name:'小兒脊椎專家養成'}</small></div><div class="xp"><div class="xpbar"><i style="width:${p}%"></i></div><span>${S.xp} XP${n?' · 再 '+(n[0]-S.xp)+' XP 升為 '+n[1]:' · 最高等級'}</span></div>${steps}`;
+}
+
+/* ---------- schematic film (used for level picking and cases without images) ---------- */
+function film(){
+  const cs=C(),fm=S.screen==='stage'&&ST().film||null,o=fm?fm.off:cs.off,sel=S.screen==='stage'&&IT().kind==='levels';
+  let y=46,parts=[],pos=[];
+  LV.forEach((v,i)=>{const L=i>11,h=L?24:17,w=L?42:32,gap=L?32:25;pos.push({v,x:150+o[i]*1.6,y:y+h/2,w,h});y+=gap});
+  const ang=i=>{const a=pos[Math.max(0,i-1)],b=pos[Math.min(16,i+1)];return Math.atan2(b.x-a.x,b.y-a.y)*-180/Math.PI*0.8};
+  const sh=cs.shoulder;
+  parts.push(`<defs><radialGradient id="g" cx="50%" cy="45%" r="60%"><stop offset="0" stop-color="#2b3a40"/><stop offset="1" stop-color="#0c1316"/></radialGradient><filter id="bl"><feGaussianBlur stdDeviation="1.2"/></filter></defs><rect x="20" y="8" width="260" height="544" rx="6" fill="url(#g)" stroke="#33454d"/>`);
+  parts.push(`<path d="M150 34 L62 ${30-sh} L44 ${36-sh}" stroke="#b9c8cc" stroke-width="5" fill="none" opacity=".55" stroke-linecap="round"/><path d="M150 34 L238 ${30+sh} L256 ${36+sh}" stroke="#b9c8cc" stroke-width="5" fill="none" opacity=".55" stroke-linecap="round"/>`);
+  pos.slice(0,12).forEach((p,i)=>{parts.push(`<path d="M${p.x-p.w/2} ${p.y} Q${p.x-70} ${p.y-14} ${p.x-104+i*2} ${p.y+16+i*1.5}" stroke="#a9b9be" stroke-width="3" fill="none" opacity=".28"/><path d="M${p.x+p.w/2} ${p.y} Q${p.x+70} ${p.y-14} ${p.x+104-i*2} ${p.y+16+i*1.5}" stroke="#a9b9be" stroke-width="3" fill="none" opacity=".28"/>`)});
+  const py=pos[16].y+26;
+  parts.push(`<path d="M150 ${py} l-22 4 q-50 -8 -70 20 q-6 40 30 56 q30 6 50 -16 z M150 ${py} l22 4 q50 -8 70 20 q6 40 -30 56 q-30 6 -50 -16 z" fill="#b9c8cc" opacity=".35" filter="url(#bl)"/><path d="M134 ${py+2} h32 l-16 46 z" fill="#c9d6d9" opacity=".5"/>`);
+  parts.push(`<line x1="150" y1="40" x2="150" y2="${py+50}" stroke="#4fd1e6" stroke-dasharray="4 5" opacity=".7"/><text x="156" y="${py+48}" fill="#4fd1e6" font-size="11">CSVL</text>`);
+  const u=LV.indexOf(fm&&fm.fuse?fm.fuse[0]:S.uiv),l=LV.indexOf(fm&&fm.fuse?fm.fuse[1]:S.liv);
+  if(u>=0&&l>u){const pts=pos.slice(u,l+1);[-1,1].forEach(sg=>parts.push(`<polyline points="${pts.map(p=>(p.x+sg*(p.w/2-5))+','+p.y).join(' ')}" fill="none" stroke="#e8eef0" stroke-width="3.5" stroke-linecap="round"/>`))}
+  pos.forEach((p,i)=>{
+    const isU=p.v===S.uiv,isL=p.v===S.liv,col=isU?'#4fd1e6':isL?'#ff4f3d':'#dfe9ec';
+    parts.push(`<g class="vt" data-v="${p.v}" ${sel?'role="button" tabindex="0" aria-label="'+p.v+'" style="cursor:pointer"':''} transform="rotate(${ang(i).toFixed(1)} ${p.x} ${p.y})"><rect x="${p.x-p.w/2-8}" y="${p.y-p.h/2-3}" width="${p.w+16}" height="${p.h+6}" fill="transparent"/><rect x="${p.x-p.w/2}" y="${p.y-p.h/2}" width="${p.w}" height="${p.h}" rx="4" fill="${col}" opacity="${isU||isL?.95:.72}"/></g>`);
+    if(sel||isU||isL||i%2===0||i>10)parts.push(`<text x="30" y="${p.y+4}" fill="${isU?'#4fd1e6':isL?'#ff4f3d':'#7f959c'}" font-size="11" font-family="Barlow Condensed,sans-serif">${p.v}</text>`);
+  });
+  parts.push(`<text x="258" y="28" fill="#dfe9ec" font-size="16" font-weight="700" font-family="Barlow Condensed,sans-serif">R</text>`);
+  $('film').innerHTML=parts.join('');
+  if(sel&&!S.ans)$('film').querySelectorAll('.vt').forEach(g=>{const f=()=>pickLv(g.dataset.v);g.addEventListener('click',f);g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();f()}})});
+}
+function pickLv(v){
+  if(!S.uiv||(S.uiv&&S.liv)){S.uiv=v;S.liv=null}
+  else if(LV.indexOf(v)>LV.indexOf(S.uiv))S.liv=v;
+  else S.uiv=v;
+  render();
+}
+/* the images a stage shows: real cases use imgs[], literature cases use one img */
+function media(){
+  if(S.screen!=='stage')return [];
+  const st=ST();if(IT().kind==='levels')return [];
+  if(st.imgs)return st.imgs;if(st.img)return [{src:st.img,l:''}];return [];
+}
+function srcOf(m){return S.rev&&m.ans?m.ans:m.src}
+
+/* ---------- chart ---------- */
+function say(lines){const s=ST().src||C().src;return `<div class="say"><img class="ava" src="img/theme/nurse.png" alt=""><div class="card"><div class="nm">護理師小喬</div>${lines.map(t=>`<p>${t}</p>`).join('')}${s?`<p class="note">${s.t} · <a href="${s.u}" target="_blank" rel="noopener">原文</a></p>`:''}</div></div>`}
+function toolsBar(){const m=media(),can=m.length>0&&IT().kind!=='levels';
+  return `<div class="tools"><button class="tbtn" id="tCobb" ${can?'':'disabled'}>量 Cobb</button><button class="tbtn" id="tLenke">Lenke 計算器</button></div>`}
+function measOf(img){return (S.meas[img]||[])}
+function stageView(){
+  const it=IT(),cs=C(),a=S.ans;
+  let h=`<p class="who">${cs.who}</p><h2 style="margin-bottom:12px">${ST().name}</h2>${say(ST().note)}${toolsBar()}`;
+  if(it.time&&!a)h+=`<div class="timer"><i id="tbar" style="width:${S.left/it.time*100}%"></i></div>`;
+  if(!it.kind){
+    const mx=Math.max(...it.opts.map(x=>x[1]));
+    h+=`<p class="q">${it.q}</p><div class="opts">`+it.opts.map((o,i)=>{let c='';if(a){if(o[1]===mx)c='ok';else if(i===a.pick)c='no'}return `<button class="opt ${c}" data-i="${i}" ${a?'disabled':''}>${o[0]}</button>`}).join('')+'</div>';
+  }else if(it.kind==='lenke'){
+    const s=(k,lab,vals)=>`<div><label for="lk-${k}">${lab}</label><select id="lk-${k}" ${a?'disabled':''}><option value="">選擇</option>${vals.map(v=>`<option ${S.lk[k]===v?'selected':''}>${v}</option>`).join('')}</select></div>`;
+    h+=`<p class="q">完成 Lenke 分型。可以用上方的「Lenke 計算器」輔助。</p><div class="sel">${s('t','Curve type',['1','2','3','4','5','6'])}${s('l','Lumbar modifier',['A','B','C'])}${s('s','Sagittal',['−','N','+'])}</div>`;
+    if(!a)h+=`<div class="row"><button class="go" id="lkgo" ${S.lk.t&&S.lk.l&&S.lk.s?'':'disabled'}>送出分型</button></div>`;
+  }else if(it.kind==='levels'){
+    h+=`<p class="q">在 X 光上點選 UIV，再點選 LIV。</p><p class="pick">UIV <em>${S.uiv||'—'}</em> · LIV <i>${S.liv||'—'}</i></p>`;
+    if(!a)h+=`<div class="row"><button class="go" id="lvgo" ${S.uiv&&S.liv?'':'disabled'}>確認融合範圍</button><button class="ghost" id="lvre">重選</button></div>`;
+  }else if(it.kind==='measure'){
+    const ms=measOf(it.img),need=Object.keys(it.ans);
+    h+=`<p class="q">${need[0]==='any'?'量出主彎曲的 Cobb 角。':'量出 '+need.join('、')+' 的 Cobb 角。'}</p><div class="mlist">${ms.length?ms.map(c=>`<div class="mrow"><span>${c.region||'未選區域'}</span><b>${cobbOf(c).toFixed(1)}°</b></div>`).join(''):'<p class="note">還沒有測量。點「量 Cobb」開始。</p>'}</div>`;
+    if(!a)h+=`<div class="row"><button class="go" id="msgo" ${ms.length?'':'disabled'}>送出測量</button></div>`;
+  }
+  if(a)h+=`<div class="fb ${a.pts<60?'bad':''}"><strong>+${a.pts}</strong>${a.fb}</div><div class="row"><button class="go" id="next">${last()?'看結果':'下一題'}</button></div>`;
+  return h;
+}
+const last=()=>S.si===C().stages.length-1&&S.ii===ST().items.length-1;
+function answer(pts,fb,pick,late){
+  clearInterval(tick);tick=null;
+  S.ans={pts,fb,pick};S.scores.push({s:ST().name,pts});if(late)S.late.push(late);
+  if(C().real&&(IT().kind==='measure'||IT().kind==='lenke'))S.rev=true;
+  render();
+}
+function bind(){
+  const it=IT();
+  document.querySelectorAll('.opt').forEach(b=>b.addEventListener('click',()=>{const o=it.opts[+b.dataset.i];answer(o[1],o[2],+b.dataset.i)}));
+  ['t','l','s'].forEach(k=>{const e=$('lk-'+k);if(e)e.addEventListener('change',()=>{S.lk[k]=e.value;render()})});
+  const lk=$('lkgo');if(lk)lk.addEventListener('click',()=>{const A=it.ans,g=S.lk,W=it.why||{},nm=A.t+A.l+A.s;let p=0,m=[];
+    if(g.t===A.t)p+=40;else m.push('Curve type 應為 '+A.t+'：'+(W.t||''));
+    if(g.l===A.l)p+=30;else m.push('Lumbar modifier 應為 '+A.l+'：'+(W.l||''));
+    if(g.s===A.s)p+=30;else m.push('Sagittal 應為 '+A.s+'：'+(W.s||''));
+    answer(p,p===100?'正確：Lenke '+nm+'。':'答案是 Lenke '+nm+'。'+m.join(''))});
+  const lv=$('lvgo');if(lv)lv.addEventListener('click',()=>{const u=it.uiv[S.uiv]||it.uivElse,l=it.liv[S.liv]||it.livElse;answer(Math.round((u[0]+l[0])/2),`UIV ${S.uiv}：${u[1]} LIV ${S.liv}：${l[1]}`,null,[l[0]<60?it.late.liv:null,u[0]<60?it.late.uiv:null].filter(Boolean).join(' ')||null)});
+  const re=$('lvre');if(re)re.addEventListener('click',()=>{S.uiv=null;S.liv=null;render()});
+  const ms=$('msgo');if(ms)ms.addEventListener('click',gradeMeasure);
+  const nx=$('next');if(nx)nx.addEventListener('click',advance);
+  const tc=$('tCobb');if(tc)tc.addEventListener('click',()=>{const m=media();const img=it.kind==='measure'?it.img:(m[S.vi]||m[0]).src;cobbOpen(img)});
+  $('tLenke').addEventListener('click',lenkeOpen);
+}
+function gradeMeasure(){
+  const it=IT(),ms=measOf(it.img);let tot=0,n=0,lines=[];
+  const sc=d=>d<=5?100:d<=10?60:20;
+  Object.entries(it.ans).forEach(([r,v])=>{n++;
+    let c=r==='any'?ms.reduce((m,x)=>!m||cobbOf(x)>cobbOf(m)?x:m,null):ms.find(x=>x.region===r);
+    if(!c){lines.push(`${r==='any'?'主彎曲':r}：沒有量到（作者 ${v}°）`);return}
+    const my=cobbOf(c),d=Math.abs(my-v);tot+=sc(d);
+    lines.push(`${r==='any'?'主彎曲':r}：你量 ${my.toFixed(1)}°，作者 ${v}°，差 ${d.toFixed(1)}°${d<=5?' ✓':d<=10?'（略大於一般 5° 誤差）':'（偏差大，再確認端椎）'}`)});
+  answer(Math.round(tot/n),lines.join('<br>')+'<br>影像已切換為作者的標註版本，可以對照端椎選擇。');
+}
+function startTimer(){
+  const it=IT();if(!it.time||S.ans||tick)return;
+  if(!S.left)S.left=it.time;
+  tick=setInterval(()=>{S.left-=.25;const b=$('tbar');if(b)b.style.width=Math.max(0,S.left/it.time*100)+'%';if(S.left<=0)answer(0,'時間到。術中事件要靠事先演練的 checklist，才能在壓力下快速反應。',null)},250);
+}
+function advance(){
+  S.ans=null;S.left=0;
+  const prevStage=S.si;
+  if(S.ii<ST().items.length-1)S.ii++;
+  else if(S.si<C().stages.length-1){S.si++;S.ii=0}
+  else{const tot=S.scores.reduce((a,b)=>a+b.pts,0),prev=S.best[C().id]||0;if(tot>prev){S.xp+=tot-prev;S.best[C().id]=tot}save();S.screen='end'}
+  if(S.si!==prevStage)S.vi=0;
+  render();
+}
+function begin(i){Object.assign(S,{ci:i,si:0,ii:0,ans:null,scores:[],late:[],uiv:null,liv:null,lk:{t:'',l:'',s:''},left:0,vi:0,rev:false,screen:'stage'});render()}
+
+function titleView(){
+  const card=(c,i)=>{const lock=!S.all&&c.lock&&S.xp<c.lock,b=S.best[c.id];return `<button class="case" data-c="${i}" ${lock?'disabled':''}><span class="n">${i+1}</span><span><b>${c.title}</b><span>${lock?'需要 '+c.lock+' XP 解鎖':c.sub}</span></span><span class="note">${b!=null?'最佳 '+b:c.stages.length+' 關'}</span></button>`};
+  const idx=CASES.map((c,i)=>[c,i]);
+  return `<h1>小兒脊椎專家養成</h1><p class="who">歡迎來到喬淂正骨科。你是剛報到的 R1，候診區的病人都在等你。從問診、量片、分型一路到開刀，你的每個決定都會影響病人兩年後的結果。</p>
+  <p class="sec">入門</p><div class="cases">${card(CASES[0],0)}</div>
+  <p class="sec">本院真實病例</p><div class="cases">${idx.filter(([c])=>c.real).map(([c,i])=>card(c,i)).join('')}</div>
+  <p class="sec">文獻病例與陷阱</p><div class="cases">${idx.filter(([c,i])=>!c.real&&i>0).map(([c,i])=>card(c,i)).join('')}</div>
+  <div class="row"><button class="ghost" id="allbtn">${S.all?'恢復關卡鎖定':'教師示範：全部解鎖'}</button></div>
+  <p class="note" style="margin-top:14px">本院真實病例的影像已去除姓名、病歷號、出生日期與檢查日期，僅供教學使用，請勿外流。文獻病例使用開放取用文獻的影像（CC BY 或 CC BY-NC），出處標於各關。</p>`;
+}
+function endView(){
+  const cs=C(),tot=S.scores.reduce((a,b)=>a+b.pts,0),max=cs.stages.reduce((a,s)=>a+s.items.length*100,0);
+  return `<p class="who">${cs.who}</p><h2>病例完成</h2><div class="score">${tot}<span style="font-size:.4em;color:var(--dim)"> / ${max}</span></div>
+  <div class="card" style="margin-top:12px"><table><tbody>${S.scores.map(r=>`<tr><td>${r.s}</td><td>${r.pts}</td></tr>`).join('')}</tbody></table></div>
+  ${S.late.length?`<div class="fb bad"><b>兩年後回診</b><ul class="late">${S.late.map(t=>`<li>${t}</li>`).join('')}</ul></div>`:`<div class="fb"><b>兩年後回診</b>：融合穩定，軀幹平衡，病人已回到學校與日常生活。</div>`}
+  ${cs.plan?`<div class="card" style="margin-top:14px"><p><b>專家的判讀與計畫</b></p><p>${cs.plan}</p></div>`:''}
+  <div class="row"><button class="go" id="home">回到候診區</button><button class="ghost" id="again">再玩一次</button></div>`;
+}
+
+function render(){
+  hud();
+  $('scene').style.backgroundImage=`url(${SCN[sceneOf()]})`;
+  const box=$('box'),ch=$('chart'),m=media();
+  box.classList.toggle('title',S.screen!=='stage');
+  if(S.screen!=='stage'){
+    $('heroSay').innerHTML=S.screen==='title'?'<b>護理師小喬</b>醫師您還需要什麼呢？今天的病人都在候診區了。':'<b>護理師小喬</b>辛苦了！要再看下一位嗎？';
+    $('thumbs').innerHTML='';$('tag').textContent='';
+  }else{
+    film();
+    const real=m.length>0;box.classList.toggle('real',real);
+    if(real){if(S.vi>=m.length)S.vi=0;const src=srcOf(m[S.vi]);if($('xr').getAttribute('src')!==src){$('xr').src=src}$('xr').alt=(m[S.vi].l||ST().name)+' 影像'}
+    $('thumbs').innerHTML=m.length>1?m.map((x,i)=>`<button data-vi="${i}" aria-pressed="${i===S.vi}">${x.l}</button>`).join(''):'';
+    $('thumbs').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{S.vi=+b.dataset.vi;render()}));
+    const src=ST().src||C().src;
+    $('tag').textContent=IT().kind==='levels'&&!S.ans?'點選椎體：先 UIV，再 LIV':real?((m[S.vi].l||'')+(S.rev&&m[S.vi].ans?' · 作者標註':'')+(src?' · '+src.t.split('.')[0].split('（')[0]:'')):'Standing PA · 示意圖';
+  }
+  ch.innerHTML=S.screen==='title'?titleView():S.screen==='end'?endView():stageView();
+  if(S.screen==='title'){ch.querySelectorAll('.case').forEach(b=>b.addEventListener('click',()=>begin(+b.dataset.c)));$('allbtn').addEventListener('click',()=>{S.all=!S.all;render()})}
+  if(S.screen==='end'){$('home').addEventListener('click',()=>{S.screen='title';S.uiv=null;S.liv=null;render()});$('again').addEventListener('click',()=>begin(S.ci))}
+  if(S.screen==='stage'){bind();startTimer()}
+}
+
+/* ---------- Cobb measuring tool (from the user's Cobb 角測量練習, condensed) ---------- */
+const deg=r=>r*180/Math.PI;
+const dir=l=>{let [a,b]=l;if(b.x<a.x)[a,b]=[b,a];return deg(Math.atan2(b.y-a.y,b.x-a.x))};
+function cobbOf(c){return Math.abs(dir(c.a)-dir(c.b))}
+const mid=l=>({x:(l[0].x+l[1].x)/2,y:(l[0].y+l[1].y)/2});
+const CB={key:'',img:null,iw:0,ih:0,v:{s:1,tx:0,ty:0},curves:[],pend:[],preview:null,drag:null,pan:null,pinch:null,hist:[],mode:'cobb',dpr:1,W:0,H:0};
+const cb=$('cb'),co=$('co'),bx=cb.getContext('2d'),ox=co.getContext('2d'),ptrs=new Map();
+const T=p=>({x:p.x*CB.v.s+CB.v.tx,y:p.y*CB.v.s+CB.v.ty}),I=p=>({x:(p.x-CB.v.tx)/CB.v.s,y:(p.y-CB.v.ty)/CB.v.s});
+function cobbOpen(src){
+  CB.key=src;CB.curves=JSON.parse(JSON.stringify(S.meas[src]||[]));CB.pend=[];CB.hist=[];
+  $('cobbM').classList.add('on');
+  const im=new Image();im.onload=()=>{CB.img=im;CB.iw=im.naturalWidth;CB.ih=im.naturalHeight;csize();cfit();clist()};im.src=src;cinstr();
+}
+function csize(){const r=$('mview').getBoundingClientRect();CB.dpr=window.devicePixelRatio||1;CB.W=r.width;CB.H=r.height;[cb,co].forEach(c=>{c.width=Math.round(CB.W*CB.dpr);c.height=Math.round(CB.H*CB.dpr)});cdraw()}
+function cfit(){if(!CB.img)return;const s=Math.min(CB.W/CB.iw,CB.H/CB.ih)*.96;CB.v={s,tx:(CB.W-CB.iw*s)/2,ty:(CB.H-CB.ih*s)/2};cdraw()}
+function czoom(x,y,f){const p=I({x,y});CB.v.s=Math.min(30,Math.max(.05,CB.v.s*f));CB.v.tx=x-p.x*CB.v.s;CB.v.ty=y-p.y*CB.v.s;cdraw()}
+function seg(a,b,col,w,dash){ox.strokeStyle=col;ox.lineWidth=w;ox.setLineDash(dash||[]);ox.beginPath();ox.moveTo(a.x,a.y);ox.lineTo(b.x,b.y);ox.stroke();ox.setLineDash([])}
+function ext(l,k){const a=T(l[0]),b=T(l[1]),dx=b.x-a.x,dy=b.y-a.y;return [{x:a.x-dx*k,y:a.y-dy*k},{x:b.x+dx*k,y:b.y+dy*k}]}
+function hnd(p,col){const q=T(p);ox.fillStyle=col;ox.strokeStyle='#000';ox.lineWidth=2;ox.beginPath();ox.arc(q.x,q.y,6,0,7);ox.fill();ox.stroke()}
+function lab(t,x,y){ox.font='700 14px "Noto Sans TC",sans-serif';const w=ox.measureText(t).width+12;x=Math.min(Math.max(x,4),CB.W-w-4);y=Math.min(Math.max(y,16),CB.H-10);ox.fillStyle='rgba(10,12,15,.85)';ox.fillRect(x,y-15,w,22);ox.fillStyle='#ffd23f';ox.fillText(t,x+6,y+1)}
+function cdraw(){
+  bx.setTransform(1,0,0,1,0,0);bx.fillStyle='#000';bx.fillRect(0,0,cb.width,cb.height);
+  ox.setTransform(CB.dpr,0,0,CB.dpr,0,0);ox.clearRect(0,0,CB.W,CB.H);if(!CB.img)return;
+  bx.setTransform(CB.dpr*CB.v.s,0,0,CB.dpr*CB.v.s,CB.dpr*CB.v.tx,CB.dpr*CB.v.ty);bx.imageSmoothingQuality='high';bx.drawImage(CB.img,0,0);
+  CB.curves.forEach((c,i)=>{const col='#ffd23f';seg(...ext(c.a,.35),col,2.2);seg(...ext(c.b,.35),col,2.2);
+    const ma=T(mid(c.a)),mb=T(mid(c.b));lab(`${c.region||'#'+(i+1)} ${cobbOf(c).toFixed(1)}°`,(ma.x+mb.x)/2+40,(ma.y+mb.y)/2);
+    [...c.a,...c.b].forEach(p=>hnd(p,col))});
+  CB.pend.forEach(p=>hnd(p,'#4fd1e6'));
+  if(CB.pend.length>=2)seg(...ext(CB.pend.slice(0,2),.35),'#4fd1e6',2.2);
+  if(CB.preview&&CB.pend.length%2===1)seg(T(CB.pend[CB.pend.length-1]),T(CB.preview),'#4fd1e6',1.6,[4,3]);
+  const live=CB.preview||(CB.drag&&CB.drag.p);if(live){const q=T(live);seg({x:q.x-16,y:q.y},{x:q.x+16,y:q.y},'#4fd1e6',1.2);seg({x:q.x,y:q.y-16},{x:q.x,y:q.y+16},'#4fd1e6',1.2)}
+}
+const STEP=['① 點上端椎「上終板」的一端','② 點上終板的另一端','③ 點下端椎「下終板」的一端','④ 點下終板的另一端'];
+function cinstr(){$('cInstr').textContent=CB.mode==='pan'?'拖曳移動影像；滾輪或雙指縮放':STEP[CB.pend.length]+'（按住可微調）'}
+function guess(c){const y=(mid(c.a).y+mid(c.b).y)/2/CB.ih;return y<.3?'PT':y<.52?'MT':'TL/L'}
+function csnap(){CB.hist.push(JSON.stringify({c:CB.curves,p:CB.pend}));if(CB.hist.length>60)CB.hist.shift()}
+function ccommit(p){csnap();CB.pend.push(p);
+  if(CB.pend.length===4){const c={a:[CB.pend[0],CB.pend[1]],b:[CB.pend[2],CB.pend[3]]};if(mid(c.a).y>mid(c.b).y)[c.a,c.b]=[c.b,c.a];c.region=guess(c);CB.curves.push(c);CB.pend=[];clist()}
+  cinstr()}
+function pos(e){const r=co.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top}}
+function hit(p,touch){const Rr=touch?16:8;let best=null,bd=Rr;const t=pt=>{const q=T(pt),d=Math.hypot(q.x-p.x,q.y-p.y);if(d<bd){bd=d;best={p:pt}}};CB.curves.forEach(c=>[...c.a,...c.b].forEach(t));CB.pend.forEach(t);return best}
+co.addEventListener('pointerdown',e=>{if(!CB.img)return;co.setPointerCapture(e.pointerId);const p=pos(e);ptrs.set(e.pointerId,p);
+  if(ptrs.size===2){CB.preview=null;CB.drag=null;CB.pan=null;const [a,b]=[...ptrs.values()];CB.pinch={d:Math.hypot(a.x-b.x,a.y-b.y),s:CB.v.s,m:I({x:(a.x+b.x)/2,y:(a.y+b.y)/2})};cdraw();return}
+  if(ptrs.size>2)return;
+  const h=CB.mode==='pan'?null:hit(p,e.pointerType!=='mouse');if(h){csnap();CB.drag=h;cdraw();return}
+  if(CB.mode==='pan'||e.button===1){CB.pan={x:p.x,y:p.y,tx:CB.v.tx,ty:CB.v.ty};return}
+  CB.preview=I(p);cdraw()});
+co.addEventListener('pointermove',e=>{if(!ptrs.has(e.pointerId))return;const p=pos(e);ptrs.set(e.pointerId,p);
+  if(CB.pinch&&ptrs.size===2){const [a,b]=[...ptrs.values()],d=Math.hypot(a.x-b.x,a.y-b.y),m={x:(a.x+b.x)/2,y:(a.y+b.y)/2};CB.v.s=Math.min(30,Math.max(.05,CB.pinch.s*d/CB.pinch.d));CB.v.tx=m.x-CB.pinch.m.x*CB.v.s;CB.v.ty=m.y-CB.pinch.m.y*CB.v.s;cdraw();return}
+  if(CB.drag){const q=I(p);CB.drag.p.x=q.x;CB.drag.p.y=q.y;cdraw();return}
+  if(CB.pan){CB.v.tx=CB.pan.tx+p.x-CB.pan.x;CB.v.ty=CB.pan.ty+p.y-CB.pan.y;cdraw();return}
+  if(CB.preview){CB.preview=I(p);cdraw()}});
+function cup(e,cancel){ptrs.delete(e.pointerId);if(CB.pinch){if(ptrs.size<2)CB.pinch=null;return}
+  if(CB.drag){CB.drag=null;cdraw();clist();return}if(CB.pan){CB.pan=null;return}
+  if(CB.preview){const p=CB.preview;CB.preview=null;if(!cancel)ccommit(p);cdraw()}}
+co.addEventListener('pointerup',e=>cup(e,false));co.addEventListener('pointercancel',e=>cup(e,true));
+co.addEventListener('wheel',e=>{if(!CB.img)return;e.preventDefault();const p=pos(e);czoom(p.x,p.y,Math.exp(-e.deltaY*.0015))},{passive:false});
+document.querySelectorAll('[data-cm]').forEach(b=>b.addEventListener('click',()=>{CB.mode=b.dataset.cm;CB.pend=[];document.querySelectorAll('[data-cm]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));co.style.cursor=CB.mode==='pan'?'grab':'crosshair';cinstr();cdraw()}));
+$('cZin').onclick=()=>czoom(CB.W/2,CB.H/2,1.35);$('cZout').onclick=()=>czoom(CB.W/2,CB.H/2,1/1.35);$('cFit').onclick=cfit;
+$('cUndo').onclick=()=>{if(!CB.hist.length)return;const o=JSON.parse(CB.hist.pop());CB.curves=o.c;CB.pend=o.p;cdraw();clist();cinstr()};
+$('cClear').onclick=()=>{csnap();CB.curves=[];CB.pend=[];cdraw();clist();cinstr()};
+function clist(){$('cList').innerHTML=CB.curves.length?CB.curves.map((c,i)=>`<div class="cv"><select data-i="${i}" aria-label="區域">${['PT','MT','TL/L'].map(r=>`<option${r===c.region?' selected':''}>${r}</option>`).join('')}</select><b>${cobbOf(c).toFixed(1)}°</b><button data-del="${i}">刪除</button></div>`).join(''):'<p class="note">還沒有測量。</p>'}
+$('cList').addEventListener('change',e=>{const i=e.target.dataset.i;if(i==null)return;CB.curves[+i].region=e.target.value;cdraw()});
+$('cList').addEventListener('click',e=>{const i=e.target.dataset.del;if(i==null)return;csnap();CB.curves.splice(+i,1);cdraw();clist()});
+$('cDone').onclick=()=>{S.meas[CB.key]=CB.curves;$('cobbM').classList.remove('on');render()};
+if(window.ResizeObserver)new ResizeObserver(()=>{if($('cobbM').classList.contains('on'))csize()}).observe($('mview'));
+
+/* ---------- Lenke calculator (logic from the user's Lenke 分型計算器) ---------- */
+const RG=[{k:'pt',n:'PT'},{k:'mt',n:'MT'},{k:'tl',n:'TL/L'}];
+const TYPES={1:'Main thoracic',2:'Double thoracic',3:'Double major',4:'Triple major',5:'Thoracolumbar/lumbar',6:'Thoracolumbar/lumbar – main thoracic'};
+$('lGrid').innerHTML='<span class="note">區域</span><span class="note">站立 Cobb</span><span class="note">Bending Cobb</span>'+RG.map(r=>`<b>${r.n}</b><input id="${r.k}_c" type="number" inputmode="decimal" aria-label="${r.n} 站立 Cobb"><input id="${r.k}_b" type="number" inputmode="decimal" aria-label="${r.n} bending Cobb">`).join('');
+const LIDS=['pt_c','pt_b','mt_c','mt_b','tl_c','tl_b','k25','k1002','k512'];
+const num=id=>{const s=$(id).value.trim();if(s==='')return null;const n=Number(s);return Number.isFinite(n)?n:null};
+const lmVal=()=>document.querySelector('input[name=lm]:checked')?.value||null;
+let LR=null;
+function lcompute(){
+  const v={};LIDS.forEach(id=>v[id]=num(id));const lm=lmVal(),steps=[],warns=[];
+  if(v.mt_c==null&&v.tl_c==null)return null;
+  const mtc=v.mt_c??0,tlc=v.tl_c??0,major=mtc>=tlc?'mt':'tl';
+  steps.push(`Major curve：${major==='mt'?'MT':'TL/L'}，major 必為結構性。`);
+  if(v.mt_c!=null&&v.tl_c!=null&&Math.abs(mtc-tlc)<5)warns.push('MT 與 TL/L 相差 < 5°，major 的判定應再參考 rotation、translation 與外觀。');
+  const st={};
+  RG.forEach(r=>{const c=v[r.k+'_c'],b=v[r.k+'_b'],kv=r.k==='pt'?v.k25:v.k1002,kl=r.k==='pt'?'T2–T5':'T10–L2';
+    if(r.k===major){st[r.k]=true;return}
+    if(c==null||c<10){st[r.k]=false;steps.push(`${r.n}：${c==null?'未輸入':'Cobb < 10°'} → 非結構性。`);return}
+    if(b==null&&kv==null){st[r.k]=false;warns.push(`${r.n} 缺少 bending 與 ${kl} 後凸，暫判非結構性。`);return}
+    st[r.k]=(b!=null&&b>=25)||(kv!=null&&kv>=20);
+    const parts=[];if(b!=null)parts.push(`bending ${b}° ${b>=25?'≥':'<'} 25°`);if(kv!=null)parts.push(`${kl} ${kv}° ${kv>=20?'≥':'<'} +20°`);
+    steps.push(`${r.n}：${parts.join('；')} → ${st[r.k]?'<b>結構性</b>':'非結構性'}。`)});
+  const key=(st.pt?1:0)+''+(st.mt?1:0)+''+(st.tl?1:0);
+  const type=(major==='mt'?{'010':1,'110':2,'011':3,'111':4}:{'001':5,'011':6,'111':4})[key]??null;
+  if(type)steps.push(`→ <b>Type ${type}</b>（${TYPES[type]}）。`);else warns.push('這個結構性組合不屬於 Lenke 六型，請重新檢查。');
+  if(!lm)warns.push('尚未選擇 lumbar modifier。');else if((type===5||type===6)&&lm!=='C')warns.push(`Type ${type} 的 lumbar modifier 依定義應為 C。`);
+  let sag=null;if(v.k512!=null){sag=v.k512<10?'−':v.k512>40?'+':'N';steps.push(`T5–T12 ${v.k512}° → <b>${sag}</b>。`)}else warns.push('尚未輸入 T5–T12 後凸角。');
+  return {type,lm,sag,steps,warns};
+}
+function lrender(){LR=lcompute();
+  $('lRes').innerHTML=LR?`<div class="lcode">${LR.type??'?'}${LR.lm??'?'}${LR.sag??'?'}</div><ol class="lsteps">${LR.steps.map(s=>`<li>${s}</li>`).join('')}</ol>${LR.warns.map(w=>`<div class="warn">${w}</div>`).join('')}`:'<p class="note">輸入 MT 與 TL/L 的站立 Cobb 開始。</p>';
+  const ok=S.screen==='stage'&&IT().kind==='lenke'&&!S.ans&&LR&&LR.type&&LR.lm&&LR.sag;$('lUse').disabled=!ok}
+function lenkeOpen(){
+  if(S.screen==='stage'){const m=media();const pa=m[0]&&m[0].src;const ms=(pa&&S.meas[pa])||[];
+    const key={PT:'pt_c',MT:'mt_c','TL/L':'tl_c'};ms.forEach(c=>{const id=key[c.region];if(id&&$(id).value==='')$(id).value=cobbOf(c).toFixed(1)})}
+  $('lenkeM').classList.add('on');lrender()}
+$('lenkeM').addEventListener('input',lrender);
+$('lClose').onclick=()=>$('lenkeM').classList.remove('on');
+$('lUse').onclick=()=>{if(!LR)return;S.lk={t:String(LR.type),l:LR.lm,s:LR.sag};$('lenkeM').classList.remove('on');render()};
+addEventListener('keydown',e=>{if(e.key==='Escape'){$('lenkeM').classList.remove('on')}});
+/* clear calculator inputs when a new case starts */
+const _begin=begin;begin=function(i){LIDS.forEach(id=>$(id).value='');document.querySelectorAll('input[name=lm]').forEach(r=>r.checked=false);_begin(i)};
+
+window.__spine={get S(){return S},render:()=>render(),cobbOf};
+window.claude?.hot?.snapshot?.(()=>({xp:S.xp,best:S.best}));
+const start=d=>{if(d&&d.xp!=null){S.xp=d.xp;S.best=d.best||{}}render()};
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
